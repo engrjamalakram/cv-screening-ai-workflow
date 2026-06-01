@@ -1,0 +1,175 @@
+{
+  "name": "ai cv analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "hrEmail",
+              "value": "hr@example.com",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "jobPosition",
+              "value": "SEO Expert",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "evaluationCriteria",
+              "value": "Evaluate based on: SEO skills, Local SEO, Google Analytics proficiency, keyword research tools, link building experience, technical SEO knowledge",
+              "type": "string"
+            },
+            {
+              "id": "attachment-id",
+              "name": "attachment_0",
+              "value": "attachment_0",
+              "type": "binary"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "dotNotation": true
+        }
+      },
+      "id": "workflow-config-node",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [208,16],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "attachment_0",
+        "options": {
+          "keepSource": "both"
+        }
+      },
+      "id": "pdf-extraction-node",
+      "name": "Extract Text from PDF CV",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [432,16]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "openai-chat-node",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [672,240],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n\t\"candidateName\": \"John Doe\",\n\t\"candidateEmail\": \"john@example.com\",\n\t\"score\": 85,\n\t\"remarks\": \"Strong SEO background with 5 years experience.\"\n}"
+      },
+      "id": "structured-output-parser",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [800,240]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are an expert HR recruiter analyzing CVs for the position of {{ $('Workflow Configuration').item.json.jobPosition }}. Analyze the following CV text and extract candidate details, score the candidate from 1-100, and provide evaluation remarks."
+        }
+      },
+      "id": "cv-analysis-agent",
+      "name": "AI Agent - CV Analysis",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [656,16]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "includeSpamTrash": false,
+          "q": "subject:cv OR subject:CV"
+        },
+        "options": {
+          "dataPropertyAttachmentsPrefixName": "attachment_",
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [-16,16],
+      "id": "gmail-trigger-node",
+      "name": "Gmail Trigger",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "sample-spreadsheet-id",
+          "mode": "list",
+          "cachedResultName": "Sample Candidate Sheet"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1008,16],
+      "id": "google-sheet-node",
+      "name": "Append row in sheet",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Extract Text from PDF CV').item.json.hrEmail }}",
+        "subject": "=Shortlisted Candidate Notification",
+        "emailType": "text",
+        "message": "=Candidate shortlisted successfully."
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1440,-64],
+      "id": "gmail-send-node",
+      "name": "Send a message",
+      "credentials": {}
+    }
+  ],
+  "connections": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
